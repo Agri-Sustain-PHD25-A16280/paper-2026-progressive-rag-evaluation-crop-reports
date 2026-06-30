@@ -1,0 +1,19 @@
+# requirements.txt
+langchain
+langchain-openai
+langchain-community
+pypdf
+faiss-cpu
+fastapi
+uvicorn[standard]
+python-multipart
+python-dotenv
+python-docx
+langgraph
+httpx
+pandas
+openpyxl
+numpy
+langchain-text-splitters
+pydantic
+tenacity
