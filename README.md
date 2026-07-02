@@ -81,3 +81,30 @@ curl -X POST "http://localhost:8000/query" \
   "retrieved_context": "...[Concatenated 1000-token chunks]..."
 }
 ```
+---
+
+## Tier 3: Progressive RAG Variants
+
+The _third tier_ (`2_src/03_tier_progressive_rag/`) implements the progressive RAG architecture used in the ablation study. This tier starts with `advanced_ingest.py`, which preprocesses the crop report PDFs and prepares the richer metadata, vector, and graph-ready stores used by the progressive variants.
+
+This tier relies on Azure Document Intelligence, Azure Cosmos DB, Azure OpenAI, and Neo4j. The goal is to test whether structured preprocessing and entity-level relationships improve retrieval quality on semi-structured crop reports.
+
+### 1. Run the Advanced Ingestion Step
+
+Start by running the preprocessing script from the root of the repository:
+
+```bash
+python 2_src/03_tier_progressive_rag/advanced_ingest.py
+```
+
+### 2. Run the Progressive Variants Separately
+
+After ingestion is complete, run the individual main files separately depending on which variant you want to compare across questions:
+
+```bash
+python 2_src/03_tier_progressive_rag/main_graph.py
+python 2_src/03_tier_progressive_rag/main_retrieval_Improved.py
+python 2_src/03_tier_progressive_rag/main_meta_data_Ingestion.py
+```
+
+The metadata-ingestion variant is intentionally disabled as an ablation control in the current codebase and should be described that way in the manuscript.

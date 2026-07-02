@@ -12,6 +12,8 @@ from langchain_core.output_parsers import JsonOutputParser
 # ---------------------------- Configuration ----------------------------
 logger = logging.getLogger(__name__)
 load_dotenv()
+BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../"))
+DATA_DIR = os.path.join(BASE_DIR, "1_data")
 DEFAULT_OPENAI_API_VERSION = "2024-08-01-preview"
 DEFAULT_CLAUDE_API_VERSION = "2024-05-01-preview"
 DEFAULT_SYSTEM_PROMPT = (
@@ -43,6 +45,13 @@ def _get_env_value(*names: str) -> Optional[str]:
 		if value and value.strip():
 			return value.strip()
 	return None
+
+
+def _resolve_data_path(path: str) -> str:
+	"""Resolve a relative benchmark path against the repository data directory."""
+	if os.path.isabs(path):
+		return path
+	return os.path.join(DATA_DIR, path)
 
 # ---------------------------- Rate Limiting & Retry Logic ----------------------------
 
@@ -557,6 +566,8 @@ def run_general_llm_benchmark(
 	Run a benchmark question set through Azure OpenAI GPT and Azure Claude.
 	Saves results into a single Excel file and returns the output file path.
 	"""
+	input_file = _resolve_data_path(input_file)
+	output_file = _resolve_data_path(output_file)
 	logger.info("Loading benchmark input file: %s", input_file)
 	df = pd.read_excel(input_file)
 
@@ -620,6 +631,7 @@ def calculate_accuracy(evaluated_file: str) -> dict:
 	Returns:
 		dict: Accuracy metrics grouped by stratum for both models
 	"""
+	evaluated_file = _resolve_data_path(evaluated_file)
 	df = pd.read_excel(evaluated_file)
 	total_questions = len(df)
 	

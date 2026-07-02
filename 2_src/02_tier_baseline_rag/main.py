@@ -24,25 +24,41 @@ AZURE_CHAT_DEPLOYMENT = os.getenv("AZURE_CHAT_DEPLOYMENT")
 app = FastAPI(title="Azure RAG API")
 
 # --- GLOBAL OBJECTS ---
+embeddings = None
+db = None
+
+def get_embeddings_client():
+    global embeddings
+    if embeddings is None:
+        embeddings = AzureOpenAIEmbeddings(
+            azure_deployment=AZURE_EMBEDDING_DEPLOYMENT,
+        )
+    return embeddings
+
+
+def get_vectorstore():
+    global db
+    if db is None:
+        if not os.path.exists(INDEX_DIRECTORY):
+            raise FileNotFoundError(
+                f"FAISS index not found at {INDEX_DIRECTORY}. Run ingest.py first."
+            )
+        db = FAISS.load_local(
+            INDEX_DIRECTORY,
+            get_embeddings_client(),
+            allow_dangerous_deserialization=True,
+        )
+    return db
+
+
 try:
-    embeddings = AzureOpenAIEmbeddings(
-        azure_deployment=AZURE_EMBEDDING_DEPLOYMENT,
-    )
-    
-    # Load the FAISS database
-    db = FAISS.load_local(
-        INDEX_DIRECTORY, 
-        embeddings, 
-        allow_dangerous_deserialization=True
-    )
-    
     api_version = os.getenv("AZURE_OPENAI_API_VERSION", os.getenv("OPENAI_API_VERSION", "2024-02-01"))
     llm = AzureChatOpenAI(
         azure_deployment=AZURE_CHAT_DEPLOYMENT,
         temperature=0,
         api_version=api_version,
     )
-    
+
     # 1. RAG chain definition 
     template = """ You are an expert Grain Grower Data Analyst in Australia. Answer the grower's 
                     question using ONLY the provided context chunks. Do not use outside knowledge 
@@ -83,7 +99,6 @@ try:
 except Exception as e:
     print(f"ERROR: Failed to load FAISS index or initialize chains. Run ingest.py first.")
     print(e)
-    db = None
     generation_chain = None
 # --- END GLOBAL OBJECTS ---
 
@@ -103,18 +118,13 @@ async def query_rag(query: Query):
     """
     Handles a user's question and runs the standard RAG chain.
     """
-    if not db or not generation_chain:
+    if not generation_chain:
         raise HTTPException(status_code=500, detail="RAG service not initialized. Run ingest.py.")
     
     print(f"Received query: {query.question}")
 
     # --- 1. RETRIEVAL (Get Relevance Score) ---
-    # Reload the DB to get any new uploads
-    db_reloaded = FAISS.load_local(
-        INDEX_DIRECTORY, 
-        embeddings, 
-        allow_dangerous_deserialization=True
-    )
+    db_reloaded = get_vectorstore()
     
     # Get docs and their scores.
     # Because we used "COSINE", a score of 1.0 is a perfect match.
@@ -149,9 +159,6 @@ async def upload_document(file: UploadFile = File(...)):
     Handles uploading a new PDF.
     This triggers the "learning" (incremental indexing).
     """
-    if not db:
-        raise HTTPException(status_code=500, detail="RAG service not initialized. Run ingest.py.")
-        
     try:
         # 1. Save the new PDF to our data directory
         os.makedirs(PDF_DIRECTORY, exist_ok=True)
@@ -169,12 +176,7 @@ async def upload_document(file: UploadFile = File(...)):
         print(f"Created {len(new_splits)} new chunks.")
 
         # 3. Add the new chunks to the existing index
-        # We need to reload the DB from disk to merge
-        db_reloaded = FAISS.load_local(
-            INDEX_DIRECTORY, 
-            embeddings, 
-            allow_dangerous_deserialization=True
-        )
+        db_reloaded = get_vectorstore()
         db_reloaded.add_documents(new_splits)
         
         # 4. Save the updated index back to disk
