@@ -25,16 +25,31 @@ This repository contains the progressive ablation study evaluating how structura
 
 ---
 
-## Tier 1: Baseline RAG Architecture
+## Tier 1: General LLM Benchmark (No-Retrieval Baseline)
 
-The baseline architecture (`2_src/01_baseline_rag/`) implements a standard, unstructured vector retrieval pipeline. Documents are segmented using a strict 1000-character recursive character splitter without structural awareness, embedded, and stored in a local FAISS index.
+The first tier (`2_src/01_tier_non_retrieval_LLM/`) evaluates the zero-shot performance of the generative models against the agricultural question pool without any external document retrieval. It uses an LLM-as-a-judge framework to establish the baseline factual precision.
+
+### Executing the Benchmark
+
+Ensure evaluation dataset (`RAG_Question_Pool.xlsx`) is placed in the `1_data` directory. Then, execute the benchmark from the root of the repository:
+
+```bash
+python 2_src/01_tier_non_retrieval_LLM/general_LLM.py
+```
+*Note: This script will output graded matrices (`RAG_Question_Pool_answered_processed.xlsx`) back into the `1_data` folder and print the stratified accuracy breakdown to the terminal.*
+
+---
+
+## Tier 2: Baseline RAG Architecture
+
+The _second tier_ (`2_src/02_tier_baseline_rag/`) implements a standard, unstructured vector retrieval pipeline. Documents are segmented using a strict 1000-character recursive character splitter without structural awareness, embedded, and stored in a local FAISS index.
 
 ### 1. Ingesting the Data
 
-Place your sample agricultural PDF reports into the `1_data` directory. Then, compile the baseline FAISS vector database by running the ingestion script from the root of the repository:
+Place your sample agricultural PDF reports (Supplementary Materials Table 01) into the `1_data` directory. Then, compile the baseline FAISS vector database by running the ingestion script from the root of the repository:
 
 ```bash
-python 2_src/01_baseline_rag/ingest.py
+python 2_src/02_tier_baseline_rag/ingest.py
 ```
 *Note: This script includes an exponential backoff mechanism to handle Azure API rate limits gracefully.*
 
@@ -43,7 +58,7 @@ python 2_src/01_baseline_rag/ingest.py
 Once the vector store is compiled locally at `vector_store/baseline/`, spin up the FastAPI inference server:
 
 ```bash
-uvicorn 2_src.01_baseline_rag.main:app --reload --port 8000
+uvicorn 2_src.02_tier_baseline_rag.main:app --reload --port 8000
 ```
 The API will be live at `http://localhost:8000`. You can view the interactive Swagger documentation by visiting `http://localhost:8000/docs`.
 
@@ -62,7 +77,7 @@ curl -X POST "http://localhost:8000/query" \
 ```json
 {
   "answer": "Scepter (4.2 t/ha).",
-  "mean_relevance_score": 0.245,
+  "relevance_score": 0.245,
   "retrieved_context": "...[Concatenated 1000-token chunks]..."
 }
 ```
